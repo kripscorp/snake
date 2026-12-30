@@ -5,6 +5,7 @@
 #include <SDL.h>
 #include <algorithm>
 #include <atomic>
+#include <cctype>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -55,10 +56,12 @@ void audioCallback(void* userdata, Uint8* stream, int len) {
     }
 }
 
-bool wantsAudio() {
+bool audioDisabledByEnv() {
     const char* env = std::getenv("SNAKE_AUDIO");
     if (!env) return false;
-    return std::strcmp(env, "1") == 0 || std::strcmp(env, "true") == 0 || std::strcmp(env, "yes") == 0;
+    std::string value(env);
+    for (char& c : value) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return value == "0" || value == "false" || value == "no" || value == "off";
 }
 
 } // namespace
@@ -69,8 +72,8 @@ int main(int argc, char* argv[]) {
 
     SDL_SetHint(SDL_HINT_VIDEODRIVER, "wayland,x11");
 
-    const bool audioEnabledByEnv = wantsAudio();
-    Uint32 initFlags = SDL_INIT_VIDEO | (audioEnabledByEnv ? SDL_INIT_AUDIO : 0u);
+    const bool audioEnabled = !audioDisabledByEnv();
+    Uint32 initFlags = SDL_INIT_VIDEO | (audioEnabled ? SDL_INIT_AUDIO : 0u);
 
     if (SDL_Init(initFlags) != 0) {
         std::cerr << "SDL_Init failed: " << SDL_GetError() << "\n";
@@ -79,7 +82,7 @@ int main(int argc, char* argv[]) {
 
     SDL_AudioDeviceID audioDev = 0;
     BeepState beepState;
-    if (audioEnabledByEnv) {
+    if (audioEnabled) {
         SDL_AudioSpec desired{};
         desired.freq = 48000;
         desired.format = AUDIO_F32SYS;
@@ -97,6 +100,8 @@ int main(int argc, char* argv[]) {
         } else {
             std::cerr << "Warning: Could not open SDL2 audio device: " << SDL_GetError() << "\n";
         }
+    } else {
+        std::cout << "Audio disabled (SNAKE_AUDIO=0)\n";
     }
 
     const char* activeDriver = SDL_GetCurrentVideoDriver();
@@ -252,11 +257,19 @@ int main(int argc, char* argv[]) {
                 triggerTone(494.0f, 440.0f, 0.09f);
                 break;
             case FruitType::Strawberry:
+                triggerTone(587.0f, 784.0f, 0.10f);
+                break;
             case FruitType::Watermelon:
+                triggerTone(440.0f, 330.0f, 0.12f);
+                break;
             case FruitType::Lemon:
+                triggerTone(880.0f, 1175.0f, 0.08f);
+                break;
             case FruitType::Blueberry:
+                triggerTone(523.0f, 659.0f, 0.09f);
+                break;
             case FruitType::Pineapple:
-                // Handle new fruit types here (e.g., play eat/boost sound)
+                triggerTone(392.0f, 784.0f, 0.16f);
                 break;
         }
     };
