@@ -1068,7 +1068,7 @@ void SnakeGame::renderHead(BatchRenderer2D& r, Vec2 center, float baseRadius, Ve
     }
 }
 
-void SnakeGame::renderBanana(BatchRenderer2D& r, Vec2 center, float radius, float scale) const {
+/* void SnakeGame::renderBanana(BatchRenderer2D& r, Vec2 center, float radius, float scale) const {
     constexpr int kSteps = 16;
     const float sway = std::sin(totalTime_ * 4.5f) * 0.20f;
     const float cosS = std::cos(sway);
@@ -1128,7 +1128,7 @@ void SnakeGame::renderBanana(BatchRenderer2D& r, Vec2 center, float radius, floa
 
     Vec2 tipPos = crescentPt(1.0f);
     r.addCircle(tipPos, radius * 0.10f * scale, tipCol, 10);
-}
+} */
 
 void SnakeGame::renderFruit(BatchRenderer2D& r, const Fruit& f) const {
     float bounce = 1.0f + 0.12f * std::sin(totalTime_ * 5.0f);
@@ -1220,7 +1220,70 @@ void SnakeGame::renderFruit(BatchRenderer2D& r, const Fruit& f) const {
             break;
         }
         case FruitType::Banana: {
-            renderBanana(r, c, cell_ * 0.46f, scale);
+            //renderBanana(r, c, cell_ * 0.46f, scale);
+            //BatchRenderer2D& r;
+            Vec2 center = c; 
+            float radius = cell_ * 0.46f;
+            //float scale
+            constexpr int kSteps = 16;
+            const float sway = std::sin(totalTime_ * 4.5f) * 0.20f;
+            const float cosS = std::cos(sway);
+            const float sinS = std::sin(sway);
+
+            auto crescentPt = [&](float t) -> Vec2 {
+                float u = (t - 0.5f) * 2.0f;
+                float lx = u * radius * 0.98f;
+                float ly = (u * u - 0.35f) * radius * 0.64f;
+                return {
+                    center.x + lx * cosS - ly * sinS,
+                    center.y + lx * sinS + ly * cosS
+                };
+            };
+
+            auto halfWidthAt = [&](float t) -> float {
+                float bell = std::sin(t * kPi);
+                return radius * (0.09f + 0.31f * std::pow(bell, 0.65f)) * scale;
+            };
+
+            const Color shadeCol{0.82f, 0.62f, 0.06f, 1.0f};
+            const Color bodyCol{0.99f, 0.85f, 0.14f, 1.0f};
+            const Color highlightCol{1.0f, 0.96f, 0.62f, 0.90f};
+            const Color stemCol{0.44f, 0.30f, 0.10f, 1.0f};
+            const Color tipCol{0.24f, 0.15f, 0.05f, 1.0f};
+
+            for (int i = 0; i < kSteps; ++i) {
+                float t0 = static_cast<float>(i) / static_cast<float>(kSteps);
+                float t1 = static_cast<float>(i + 1) / static_cast<float>(kSteps);
+                Vec2 p0 = crescentPt(t0);
+                Vec2 p1 = crescentPt(t1);
+                float w0 = halfWidthAt(t0);
+                float w1 = halfWidthAt(t1);
+
+                Vec2 s0{p0.x + sinS * w0 * 0.24f, p0.y + cosS * w0 * 0.24f};
+                Vec2 s1{p1.x + sinS * w1 * 0.24f, p1.y + cosS * w1 * 0.24f};
+                addThickSegment(r, s0, s1, w0 * 0.95f, w1 * 0.95f, shadeCol);
+                addThickSegment(r, p0, p1, w0, w1, bodyCol);
+
+                if (i >= 2 && i <= kSteps - 3) {
+                    Vec2 h0{p0.x - sinS * w0 * 0.28f, p0.y - cosS * w0 * 0.28f};
+                    Vec2 h1{p1.x - sinS * w1 * 0.28f, p1.y - cosS * w1 * 0.28f};
+                    addThickSegment(r, h0, h1, w0 * 0.36f, w1 * 0.36f, highlightCol);
+                }
+            }
+
+            Vec2 stemStart = crescentPt(0.0f);
+            Vec2 stemDir{
+                -0.75f * cosS - 0.66f * sinS,
+                -0.75f * sinS + 0.66f * cosS
+            };
+            Vec2 stemEnd{
+                stemStart.x + stemDir.x * radius * 0.28f * scale,
+                stemStart.y + stemDir.y * radius * 0.28f * scale
+            };
+            addThickSegment(r, stemStart, stemEnd, radius * 0.11f * scale, radius * 0.08f * scale, stemCol);
+
+            Vec2 tipPos = crescentPt(1.0f);
+            r.addCircle(tipPos, radius * 0.10f * scale, tipCol, 10);
             break;
         }
         case FruitType::Cherry: {
